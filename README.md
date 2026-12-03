@@ -90,6 +90,64 @@ docker exec -it dev-postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"
 docker compose -f docker-compose.postgres.yaml ps
 ```
 
+### Access the Postgres container / shell
+
+Use one of these depending on what you need:
+
+```bash
+# Open a shell in the container
+docker exec -it dev-postgres bash
+
+# Open psql directly in the default database
+docker exec -it dev-postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"
+```
+
+Inside `psql`, useful shortcuts:
+
+```sql
+\conninfo  -- show current connection
+\l         -- list databases
+\dt        -- list tables in current database
+\c         -- switch db connection
+```
+
+### Create a new Postgres database
+
+Connect to the server first (use `postgres` as the admin DB for create/drop operations):
+
+```bash
+docker exec -it dev-postgres psql -U "$POSTGRES_USER" -d postgres
+```
+
+Then create and verify:
+
+```sql
+CREATE DATABASE my_project;
+\l
+```
+
+Connect to the new DB:
+
+```bash
+docker exec -it dev-postgres psql -U "$POSTGRES_USER" -d my_project
+```
+
+### Drop a Postgres database safely
+
+Do not connect to the DB you plan to drop. Connect to `postgres` first:
+
+```bash
+docker exec -it dev-postgres psql -U "$POSTGRES_USER" -d postgres
+```
+
+Then drop the target DB:
+
+```sql
+DROP DATABASE IF EXISTS my_project WITH (FORCE);
+```
+
+`WITH (FORCE)` disconnects active sessions before dropping.
+
 ---
 
 ## MySQL
@@ -146,6 +204,33 @@ Each stack creates one default DB (`POSTGRES_DB` / `MYSQL_DATABASE`). For anothe
    ```
 
 2. Or point the app’s connection string at the default DB and use schemas / table prefixes.
+
+## Prisma + Postgres
+
+Use the Postgres connection string in your app `.env`:
+
+```bash
+DATABASE_URL="postgresql://$POSTGRES_USER:$POSTGRES_PASSWORD@localhost:$POSTGRES_PORT/$POSTGRES_DB?schema=public"
+```
+
+If you created another DB (for example `my_project`), point Prisma at that DB instead:
+
+```bash
+DATABASE_URL="postgresql://$POSTGRES_USER:$POSTGRES_PASSWORD@localhost:$POSTGRES_PORT/my_project?schema=public"
+```
+
+Typical Prisma flow:
+
+```bash
+npx prisma migrate dev --name init
+npx prisma studio
+```
+
+If migration commands fail, ensure the Postgres container is running:
+
+```bash
+docker compose -f docker-compose.postgres.yaml ps
+```
 
 ## Changing credentials
 
